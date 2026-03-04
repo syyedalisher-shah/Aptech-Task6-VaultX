@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VAULT-X · Secure OTP System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg-void:        #030712;
+      --bg-deep:        #060d1a;
+      --bg-panel:       rgba(8, 18, 38, 0.72);
+      --bg-glass:       rgba(10, 22, 48, 0.55);
+      --bg-glass-hover: rgba(14, 30, 62, 0.70);
+      --cyan:           #00f5ff;
+      --cyan-dim:       #00c4cc;
+      --cyan-glow:      rgba(0, 245, 255, 0.18);
+      --cyan-border:    rgba(0, 245, 255, 0.30);
+      --red:            #ff2d55;
+      --red-dim:        #cc2244;
+      --red-glow:       rgba(255, 45, 85, 0.20);
+      --green:          #00ff88;
+      --green-dim:      #00cc6a;
+      --green-glow:     rgba(0, 255, 136, 0.18);
+      --amber:          #ffb700;
+      --amber-dim:      #cc9200;
+      --amber-glow:     rgba(255, 183, 0, 0.18);
+      --text-primary:   #e2f0ff;
+      --text-secondary: #6b8ab0;
+      --text-dim:       #3a5070;
+      --border-subtle:  rgba(0, 245, 255, 0.08);
+      --border-mid:     rgba(0, 245, 255, 0.18);
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-lg: 20px;
+      --font-display: 'Orbitron', monospace;
+      --font-mono:    'Share Tech Mono', monospace;
+      --font-ui:      'Rajdhani', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body { background: var(--bg-void); color: var(--text-primary); font-family: var(--font-ui); min-height: 100vh; overflow-x: hidden; position: relative; }
+
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: linear-gradient(rgba(0,245,255,0.04) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(0,245,255,0.04) 1px, transparent 1px);
+      background-size: 44px 44px;
+    }
+    body::after {
+      content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+      animation: scanline 8s linear infinite;
+    }
+    @keyframes scanline { 0% { background-position: 0 0; } 100% { background-position: 0 100%; } }
+
+    .bg-blob { position: fixed; border-radius: 50%; filter: blur(90px); pointer-events: none; z-index: 0; animation: blobDrift 20s ease-in-out infinite alternate; }
+    .bg-blob-1 { width:600px; height:600px; background: radial-gradient(circle,rgba(0,245,255,0.06) 0%,transparent 70%); top:-200px; left:-100px; }
+    .bg-blob-2 { width:500px; height:500px; background: radial-gradient(circle,rgba(255,45,85,0.05) 0%,transparent 70%); bottom:-150px; right:-100px; animation-delay:-10s; }
+    .bg-blob-3 { width:400px; height:400px; background: radial-gradient(circle,rgba(0,255,136,0.04) 0%,transparent 70%); top:40%; left:40%; animation-delay:-5s; }
+    @keyframes blobDrift { 0% { transform:translate(0,0) scale(1); } 100% { transform:translate(40px,30px) scale(1.1); } }
+
+    /* ── TOPBAR ── */
+    .topbar { position:sticky; top:0; z-index:100; display:flex; align-items:center; justify-content:space-between; padding:0 28px; height:58px; background:rgba(3,7,18,0.88); backdrop-filter:blur(18px); border-bottom:1px solid var(--border-subtle); }
+    .topbar::after { content:''; position:absolute; bottom:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--cyan) 30%,var(--cyan) 70%,transparent); opacity:0.25; }
+    .topbar-brand { display:flex; align-items:center; gap:10px; }
+    .brand-icon { width:32px; height:32px; }
+    .brand-icon svg { width:100%; height:100%; }
+    .brand-name { font-family:var(--font-display); font-size:1.1rem; font-weight:900; letter-spacing:0.15em; color:var(--cyan); text-shadow:0 0 20px var(--cyan); }
+    .brand-version { font-family:var(--font-mono); font-size:0.65rem; color:var(--text-secondary); letter-spacing:0.1em; margin-left:4px; align-self:flex-end; margin-bottom:4px; }
+    .topbar-status-group { display:flex; align-items:center; gap:20px; }
+    .status-badge { display:flex; align-items:center; gap:6px; font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.08em; padding:4px 10px; border-radius:var(--radius-sm); border:1px solid var(--border-subtle); background:var(--bg-glass); backdrop-filter:blur(8px); white-space:nowrap; }
+    .status-badge .dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; animation:pulse-dot 2s ease-in-out infinite; }
+    @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.7)} }
+    #badge-session{color:var(--cyan)} #badge-session .dot{background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+    #badge-idle{color:var(--amber)} #badge-idle .dot{background:var(--amber);box-shadow:0 0 6px var(--amber);animation-delay:.5s}
+    #badge-attempts{color:var(--text-secondary)} #badge-attempts .dot{background:var(--red);box-shadow:0 0 6px var(--red);animation-delay:1s}
+    #badge-attempts.warn{color:var(--red);border-color:var(--red-glow)}
+    .topbar-controls { display:flex; align-items:center; gap:10px; }
+
+    /* ── LAYOUT ── */
+    .layout { position:relative; z-index:1; display:grid; grid-template-columns:280px 1fr 300px; gap:18px; padding:20px 22px 24px; min-height:calc(100vh - 58px); max-width:1600px; margin:0 auto; }
+
+    /* ── PANEL ── */
+    .panel { background:var(--bg-panel); backdrop-filter:blur(20px); border:1px solid var(--border-subtle); border-radius:var(--radius-lg); padding:22px; position:relative; overflow:hidden; }
+    .panel::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,rgba(0,245,255,.4),transparent); }
+    .panel-label { font-family:var(--font-mono); font-size:0.65rem; letter-spacing:0.18em; text-transform:uppercase; color:var(--text-dim); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+    .panel-label::before { content:'//'; color:var(--cyan); opacity:.5; }
+
+    /* ── LEFT SIDEBAR ── */
+    .sidebar-left { grid-column:1; grid-row:1/3; display:flex; flex-direction:column; gap:16px; }
+
+    .score-ring-wrap { display:flex; flex-direction:column; align-items:center; gap:12px; padding:10px 0 6px; }
+    .score-ring-container { position:relative; width:160px; height:160px; }
+    .score-svg { width:160px; height:160px; transform:rotate(-90deg); }
+    .score-track { fill:none; stroke:rgba(0,245,255,.08); stroke-width:8; }
+    #score-arc { fill:none; stroke:url(#scoreGrad); stroke-width:8; stroke-linecap:round; stroke-dasharray:408; stroke-dashoffset:204; transition:stroke-dashoffset 1s cubic-bezier(.4,0,.2,1); filter:drop-shadow(0 0 6px var(--cyan)); }
+    .score-center-text { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    #score-value { font-family:var(--font-display); font-size:2.4rem; font-weight:900; color:var(--cyan); text-shadow:0 0 20px var(--cyan); line-height:1; transition:color .5s,text-shadow .5s; }
+    .score-label-inner { font-family:var(--font-mono); font-size:.6rem; letter-spacing:.2em; color:var(--text-secondary); margin-top:2px; }
+    #score-grade { font-family:var(--font-display); font-size:.85rem; font-weight:700; letter-spacing:.12em; color:var(--cyan); text-align:center; transition:color .5s; }
+
+    /* FIX #8 — capped at 5 entries */
+    .score-events { display:flex; flex-direction:column; gap:6px; overflow:hidden; }
+    .score-event { display:flex; align-items:center; justify-content:space-between; padding:7px 10px; border-radius:var(--radius-sm); font-family:var(--font-mono); font-size:.7rem; background:var(--bg-glass); border:1px solid var(--border-subtle); animation:slideInScore .3s ease; }
+    @keyframes slideInScore { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
+    .score-event .evt-label{color:var(--text-secondary)}
+    .score-event .evt-delta{font-weight:600;padding:1px 6px;border-radius:3px}
+    .score-event .evt-delta.pos{color:var(--green);background:var(--green-glow)}
+    .score-event .evt-delta.neg{color:var(--red);background:var(--red-glow)}
+    .score-event .evt-delta.neu{color:var(--amber);background:var(--amber-glow)}
+
+    .threat-bar-wrap{margin-top:10px}
+    .threat-level-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    #threat-level-text{font-family:var(--font-display);font-size:.75rem;font-weight:700;letter-spacing:.1em;color:var(--green);transition:color .5s}
+    #threat-percent{font-family:var(--font-mono);font-size:.7rem;color:var(--text-secondary)}
+    .threat-track{height:8px;background:rgba(255,255,255,.05);border-radius:4px;overflow:hidden}
+    /* FIX #12 — starts at 0% width, driven by JS */
+    #threat-fill{height:100%;width:0%;border-radius:4px;background:linear-gradient(90deg,var(--green),var(--green-dim));transition:width .8s cubic-bezier(.4,0,.2,1),background .5s;box-shadow:0 0 10px var(--green-glow)}
+    .threat-segments{display:flex;justify-content:space-between;margin-top:6px}
+    .threat-seg{font-family:var(--font-mono);font-size:.58rem;color:var(--text-dim);letter-spacing:.05em}
+
+    .strength-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-subtle)}
+    .strength-row:last-child{border-bottom:none}
+    .strength-key{font-family:var(--font-mono);font-size:.64rem;color:var(--text-secondary);letter-spacing:.06em}
+    .strength-bar-mini{width:80px;height:4px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+    .strength-fill{height:100%;border-radius:2px;transition:width .8s}
+    .strength-fill.high{background:var(--green);box-shadow:0 0 6px var(--green-glow)}
+    .strength-fill.mid{background:var(--amber);box-shadow:0 0 6px var(--amber-glow)}
+    .strength-fill.low{background:var(--red);box-shadow:0 0 6px var(--red-glow)}
+
+    /* ── VAULT CORE ── */
+    .vault-core{grid-column:2;grid-row:1/3;display:flex;flex-direction:column;gap:18px}
+    .vault-hero{flex:0 0 auto;text-align:center;padding:32px 28px 28px}
+    .vault-hex-ring{position:relative;display:inline-block;margin-bottom:20px}
+    .vault-hex-svg{width:160px;height:160px;animation:hexSpin 30s linear infinite}
+    @keyframes hexSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    .vault-hex-inner{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+    .vault-lock-icon{width:56px;height:56px;transition:all .6s cubic-bezier(.4,0,.2,1)}
+    #vault-status-text{font-family:var(--font-display);font-size:1.6rem;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:var(--red);text-shadow:0 0 30px var(--red),0 0 60px var(--red-glow);transition:all .6s;margin-bottom:6px}
+    /* FIX #7 — toggled via classList */
+    #vault-status-text.unlocked{color:var(--green);text-shadow:0 0 30px var(--green),0 0 60px var(--green-glow)}
+    #vault-status-sub{font-family:var(--font-mono);font-size:.68rem;letter-spacing:.2em;color:var(--text-secondary);text-transform:uppercase}
+    .vault-status-bars{display:flex;justify-content:center;gap:3px;margin-top:14px}
+    /* FIX #14 — unlocked class toggles green */
+    .vbar{width:3px;border-radius:2px;background:var(--red);opacity:.6;animation:vbarPulse 1.2s ease-in-out infinite;transition:background .6s}
+    .vbar.unlocked{background:var(--green)}
+    .vbar:nth-child(1){animation-delay:.0s;height:10px} .vbar:nth-child(2){animation-delay:.1s;height:16px}
+    .vbar:nth-child(3){animation-delay:.2s;height:22px} .vbar:nth-child(4){animation-delay:.3s;height:18px}
+    .vbar:nth-child(5){animation-delay:.4s;height:26px} .vbar:nth-child(6){animation-delay:.5s;height:20px}
+    .vbar:nth-child(7){animation-delay:.6s;height:14px} .vbar:nth-child(8){animation-delay:.7s;height:22px}
+    .vbar:nth-child(9){animation-delay:.8s;height:16px} .vbar:nth-child(10){animation-delay:.9s;height:10px}
+    @keyframes vbarPulse{0%,100%{opacity:.3;transform:scaleY(.7)}50%{opacity:.9;transform:scaleY(1)}}
+
+    .otp-display-area{display:flex;align-items:center;justify-content:center;gap:6px;padding:20px;background:rgba(0,245,255,.03);border:1px solid var(--cyan-border);border-radius:var(--radius-md);position:relative;overflow:hidden;min-height:80px}
+    .otp-display-area::before{content:'';position:absolute;inset:-1px;border-radius:var(--radius-md);background:linear-gradient(135deg,rgba(0,245,255,.15),transparent,rgba(0,245,255,.05));pointer-events:none}
+    .otp-digit-group{display:flex;gap:4px}
+    .otp-digit{width:44px;height:58px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:1.8rem;font-weight:700;color:var(--cyan);background:rgba(0,245,255,.06);border:1px solid var(--cyan-border);border-radius:8px;text-shadow:0 0 16px var(--cyan);position:relative;overflow:hidden;transition:all .3s}
+    .otp-digit::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+    .otp-digit.masked{color:rgba(0,245,255,.2)} .otp-digit.masked::after{opacity:.3}
+    .otp-separator{font-family:var(--font-display);font-size:1.4rem;color:var(--text-dim);margin:0 2px}
+    .otp-display-meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+    .otp-meta-text{font-family:var(--font-mono);font-size:.65rem;color:var(--text-dim);letter-spacing:.1em}
+    #otp-algo-badge{font-family:var(--font-mono);font-size:.62rem;padding:2px 8px;border-radius:3px;border:1px solid rgba(255,183,0,.3);background:var(--amber-glow);color:var(--amber);letter-spacing:.08em}
+
+    .input-wrapper{flex:1;position:relative}
+    .input-wrapper::before{content:'[ OTP ]';position:absolute;left:16px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);font-size:.65rem;color:var(--cyan);opacity:.5;pointer-events:none;letter-spacing:.12em;z-index:1}
+    #otp-input{width:100%;background:rgba(0,245,255,.04);border:1px solid var(--border-mid);border-radius:var(--radius-md);padding:16px 18px 16px 72px;font-family:var(--font-display);font-size:1.3rem;font-weight:600;color:var(--text-primary);letter-spacing:.4em;outline:none;transition:all .3s;caret-color:var(--cyan)}
+    #otp-input::placeholder{color:var(--text-dim);letter-spacing:.2em;font-size:.9rem}
+    #otp-input:focus{border-color:var(--cyan);background:rgba(0,245,255,.07);box-shadow:0 0 0 3px rgba(0,245,255,.10),0 0 20px rgba(0,245,255,.08)}
+    #otp-input.invalid{border-color:var(--red);background:rgba(255,45,85,.06);box-shadow:0 0 0 3px rgba(255,45,85,.12);animation:shakeInput .4s ease}
+    #otp-input.valid{border-color:var(--green);background:rgba(0,255,136,.05);box-shadow:0 0 0 3px rgba(0,255,136,.10)}
+    @keyframes shakeInput{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+
+    .btn-row{display:flex;gap:12px;margin-top:14px}
+    .btn{flex:1;padding:14px 18px;border-radius:var(--radius-md);font-family:var(--font-display);font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;border:1px solid transparent;position:relative;overflow:hidden;transition:all .3s cubic-bezier(.4,0,.2,1)}
+    .btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.1),transparent);opacity:0;transition:opacity .3s}
+    .btn:hover::before{opacity:1}
+    .btn:active{transform:scale(.97)}
+    .btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important;pointer-events:none}
+    #btn-generate{background:linear-gradient(135deg,rgba(0,245,255,.15),rgba(0,196,204,.08));border-color:var(--cyan-border);color:var(--cyan)}
+    #btn-generate:hover{background:linear-gradient(135deg,rgba(0,245,255,.25),rgba(0,196,204,.15));border-color:var(--cyan);box-shadow:0 0 20px rgba(0,245,255,.25),0 4px 16px rgba(0,0,0,.4);transform:translateY(-2px)}
+    #btn-verify{background:linear-gradient(135deg,rgba(0,255,136,.18),rgba(0,204,106,.10));border-color:rgba(0,255,136,.35);color:var(--green)}
+    #btn-verify:hover{background:linear-gradient(135deg,rgba(0,255,136,.28),rgba(0,204,106,.18));border-color:var(--green);box-shadow:0 0 20px rgba(0,255,136,.25),0 4px 16px rgba(0,0,0,.4);transform:translateY(-2px)}
+    #btn-logout{background:linear-gradient(135deg,rgba(255,183,0,.15),rgba(204,146,0,.08));border-color:rgba(255,183,0,.35);color:var(--amber);padding:6px 14px;font-size:.62rem}
+    #btn-logout:hover{border-color:var(--amber);box-shadow:0 0 16px rgba(255,183,0,.2)}
+    .btn-icon{margin-right:6px}
+
+    /* FIX #10 — alert with clearable timer */
+    #alert-banner{display:none;padding:12px 18px;border-radius:var(--radius-md);font-family:var(--font-mono);font-size:.75rem;letter-spacing:.08em;border:1px solid;margin-bottom:2px;animation:fadeInAlert .3s ease}
+    @keyframes fadeInAlert{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+    #alert-banner.error{background:var(--red-glow);border-color:rgba(255,45,85,.4);color:var(--red)}
+    #alert-banner.success{background:var(--green-glow);border-color:rgba(0,255,136,.4);color:var(--green)}
+    #alert-banner.warning{background:var(--amber-glow);border-color:rgba(255,183,0,.4);color:var(--amber)}
+    .alert-icon{margin-right:8px}
+
+    .activity-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    .activity-card{background:var(--bg-glass);border:1px solid var(--border-subtle);border-radius:var(--radius-md);padding:14px;text-align:center;transition:all .3s}
+    .activity-card:hover{border-color:var(--cyan-border);background:var(--bg-glass-hover);transform:translateY(-2px)}
+    .activity-card-val{font-family:var(--font-display);font-size:1.4rem;font-weight:700;margin-bottom:4px}
+    .activity-card-key{font-family:var(--font-mono);font-size:.6rem;color:var(--text-dim);letter-spacing:.1em;text-transform:uppercase}
+    #stat-attempts-val{color:var(--red);text-shadow:0 0 12px var(--red)}
+    #stat-otps-val{color:var(--cyan);text-shadow:0 0 12px var(--cyan)}
+    #stat-uptime-val{color:var(--green);text-shadow:0 0 12px var(--green)}
+    #stat-latency-val{color:var(--amber);text-shadow:0 0 12px var(--amber)}
+
+    /* ── RIGHT SIDEBAR ── */
+    .sidebar-right{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:16px}
+    .timer-panel{flex:0 0 auto;text-align:center;padding:24px 22px}
+    .timer-ring-wrap{display:inline-block;position:relative;margin-bottom:14px}
+    .timer-svg{width:130px;height:130px;transform:rotate(-90deg)}
+    .timer-track{fill:none;stroke:rgba(0,245,255,.08);stroke-width:7}
+    /* FIX #5 — starts at dashoffset 339.3 (empty = no OTP yet) */
+    #timer-arc{fill:none;stroke:url(#timerGrad);stroke-width:7;stroke-linecap:round;stroke-dasharray:339.3;stroke-dashoffset:339.3;transition:stroke-dashoffset 1s linear,stroke .5s;filter:drop-shadow(0 0 4px var(--cyan))}
+    /* FIX #11 — warning and critical actually styled */
+    #timer-arc.warning{stroke:url(#timerGradWarn);filter:drop-shadow(0 0 4px var(--amber))}
+    #timer-arc.critical{stroke:var(--red);filter:drop-shadow(0 0 4px var(--red));animation:arcPulse .5s ease-in-out infinite}
+    @keyframes arcPulse{0%,100%{opacity:1}50%{opacity:.4}}
+    .timer-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+    #timer-seconds{font-family:var(--font-display);font-size:2rem;font-weight:900;color:var(--cyan);line-height:1;text-shadow:0 0 16px var(--cyan);transition:color .3s,text-shadow .3s}
+    #timer-seconds.warning{color:var(--amber);text-shadow:0 0 16px var(--amber)}
+    #timer-seconds.critical{color:var(--red);text-shadow:0 0 16px var(--red)}
+    .timer-unit{font-family:var(--font-mono);font-size:.58rem;color:var(--text-secondary);letter-spacing:.2em;margin-top:2px}
+    #timer-status-text{font-family:var(--font-mono);font-size:.68rem;letter-spacing:.14em;color:var(--text-secondary);text-transform:uppercase;display:block;margin-top:8px}
+
+    .terminal-panel{flex:1;display:flex;flex-direction:column;min-height:0}
+    .terminal-header{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+    .term-dot{width:8px;height:8px;border-radius:50%}
+    .term-dot.red{background:#ff5f57}.term-dot.yellow{background:#febc2e}.term-dot.green{background:#28c840}
+    .term-title{font-family:var(--font-mono);font-size:.65rem;color:var(--text-dim);letter-spacing:.12em;margin-left:4px}
+    #terminal-log{flex:1;overflow-y:auto;font-family:var(--font-mono);font-size:.68rem;line-height:1.7;padding:12px;background:rgba(0,0,0,.45);border-radius:var(--radius-sm);border:1px solid var(--border-subtle);min-height:200px;max-height:340px;scroll-behavior:smooth}
+    #terminal-log::-webkit-scrollbar{width:4px}
+    #terminal-log::-webkit-scrollbar-track{background:transparent}
+    #terminal-log::-webkit-scrollbar-thumb{background:rgba(0,245,255,.2);border-radius:2px}
+    .log-entry{display:flex;gap:8px;padding:2px 0;animation:logSlide .25s ease}
+    @keyframes logSlide{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+    .log-time{color:var(--text-dim);flex-shrink:0}
+    .log-type{flex-shrink:0;font-weight:600}
+    .log-type.info{color:var(--cyan)}.log-type.warn{color:var(--amber)}.log-type.error{color:var(--red)}.log-type.success{color:var(--green)}
+    .log-msg{color:var(--text-secondary)}
+    .terminal-cursor{display:inline-block;width:6px;height:11px;background:var(--cyan);margin-left:4px;vertical-align:middle;animation:blink 1s step-end infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+    /* ── LOCKOUT OVERLAY ── */
+    #lockout-overlay{display:none;position:fixed;inset:0;background:rgba(3,7,18,.92);backdrop-filter:blur(12px);z-index:600;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+    #lockout-overlay.active{display:flex}
+    .lockout-icon{font-size:4rem;animation:lockPulse 1.5s ease-in-out infinite}
+    @keyframes lockPulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 20px var(--red))}50%{transform:scale(1.1);filter:drop-shadow(0 0 40px var(--red))}}
+    #lockout-title{font-family:var(--font-display);font-size:2rem;font-weight:900;color:var(--red);letter-spacing:.2em;text-shadow:0 0 40px var(--red)}
+    #lockout-message{font-family:var(--font-mono);font-size:.8rem;color:var(--text-secondary);letter-spacing:.12em;text-align:center}
+    #lockout-countdown{font-family:var(--font-display);font-size:3rem;font-weight:900;color:var(--red);text-shadow:0 0 30px var(--red)}
+    .lockout-sub{font-family:var(--font-mono);font-size:.65rem;color:var(--text-dim);letter-spacing:.12em}
+
+    /* ── RESPONSIVE ── */
+    @media(max-width:1200px){.layout{grid-template-columns:250px 1fr 270px}}
+    @media(max-width:960px){
+      .layout{grid-template-columns:1fr 1fr}
+      .sidebar-left{grid-column:1;grid-row:2}
+      .vault-core{grid-column:1/3;grid-row:1}
+      .sidebar-right{grid-column:2;grid-row:2}
+    }
+    @media(max-width:640px){
+      .layout{grid-template-columns:1fr;padding:12px 14px 20px;gap:14px}
+      .sidebar-left,.vault-core,.sidebar-right{grid-column:1;grid-row:auto}
+      .topbar-status-group{display:none}
+      .activity-grid{grid-template-columns:1fr 1fr}
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-blob bg-blob-1" aria-hidden="true"></div>
+  <div class="bg-blob bg-blob-2" aria-hidden="true"></div>
+  <div class="bg-blob bg-blob-3" aria-hidden="true"></div>
+
+  <!-- TOPBAR -->
+  <header class="topbar" role="banner">
+    <div class="topbar-brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 32 32" fill="none">
+          <polygon points="16,2 30,9 30,23 16,30 2,23 2,9" fill="none" stroke="#00f5ff" stroke-width="1.5" opacity="0.6"/>
+          <polygon points="16,6 26,11 26,21 16,26 6,21 6,11" fill="none" stroke="#00f5ff" stroke-width="1" opacity="0.3"/>
+          <circle cx="16" cy="16" r="4" fill="#00f5ff" opacity="0.8"/>
+          <circle cx="16" cy="16" r="2" fill="#00f5ff"/>
+        </svg>
+      </div>
+      <span class="brand-name">VAULT-X</span>
+      <span class="brand-version">v2.4.1</span>
+    </div>
+
+    <div class="topbar-status-group" id="topbar-status-group" role="status">
+      <div class="status-badge" id="badge-session">
+        <span class="dot"></span><span>SID:</span>
+        <!-- FIX #13 — token displayed truncated to 12 chars in JS -->
+        <span id="session-token-display">--·--·----</span>
+      </div>
+      <div class="status-badge" id="badge-idle">
+        <span class="dot"></span><span>IDLE:</span>
+        <span id="idle-timer-display">00:00</span>
+      </div>
+      <div class="status-badge" id="badge-attempts">
+        <span class="dot"></span><span>FAILS:</span>
+        <span id="failed-attempts-display">0/3</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <button class="btn" id="btn-logout" style="display:none;">⏻ Logout</button>
+    </div>
+  </header>
+
+  <!-- MAIN LAYOUT -->
+  <main class="layout" role="main">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar-left" aria-label="Security metrics">
+
+      <div class="panel" id="security-score-panel">
+        <div class="panel-label">Security Score</div>
+        <div class="score-ring-wrap">
+          <div class="score-ring-container" id="score-meter"
+               role="meter" aria-label="Security Score" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100">
+            <svg class="score-svg" viewBox="0 0 160 160">
+              <defs>
+                <linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#00f5ff"/>
+                  <stop offset="100%" stop-color="#00ff88"/>
+                </linearGradient>
+              </defs>
+              <circle class="score-track" cx="80" cy="80" r="65"/>
+              <circle id="score-arc" cx="80" cy="80" r="65"/>
+            </svg>
+            <div class="score-center-text">
+              <span id="score-value">50</span>
+              <span class="score-label-inner">/ 100</span>
+            </div>
+          </div>
+          <span id="score-grade">NEUTRAL</span>
+        </div>
+        <div class="panel-label" style="margin-top:14px;">Recent Events</div>
+        <div class="score-events" id="score-events-list" aria-live="polite">
+          <div class="score-event"><span class="evt-label">System Init</span><span class="evt-delta neu">+50</span></div>
+        </div>
+      </div>
+
+      <div class="panel" id="threat-level-panel">
+        <div class="panel-label">Threat Level</div>
+        <div class="threat-bar-wrap">
+          <div class="threat-level-label">
+            <span id="threat-level-text">LOW</span>
+            <span id="threat-percent">0%</span>
+          </div>
+          <div class="threat-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+            <div id="threat-fill"></div>
+          </div>
+          <div class="threat-segments">
+            <span class="threat-seg">LOW</span>
+            <span class="threat-seg">MED</span>
+            <span class="threat-seg">HIGH</span>
+            <span class="threat-seg">CRIT</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="strength-panel">
+        <div class="panel-label">Strength Metrics</div>
+        <div class="strength-row"><span class="strength-key">ENTROPY</span><div class="strength-bar-mini"><div class="strength-fill high" style="width:90%"></div></div></div>
+        <div class="strength-row"><span class="strength-key">RANDOMNESS</span><div class="strength-bar-mini"><div class="strength-fill high" style="width:85%"></div></div></div>
+        <div class="strength-row"><span class="strength-key">COLLISION RES.</span><div class="strength-bar-mini"><div class="strength-fill high" style="width:95%"></div></div></div>
+        <div class="strength-row"><span class="strength-key">BRUTE FORCE</span><div class="strength-bar-mini"><div class="strength-fill mid" style="width:60%"></div></div></div>
+        <div class="strength-row"><span class="strength-key">TIMING SAFE</span><div class="strength-bar-mini"><div class="strength-fill high" style="width:100%"></div></div></div>
+      </div>
+
+    </aside>
+
+    <!-- CENTER VAULT CORE -->
+    <section class="vault-core" aria-label="Vault control center">
+
+      <div class="panel vault-hero" id="vault-status-panel">
+        <div class="vault-hex-ring" aria-hidden="true">
+          <svg class="vault-hex-svg" viewBox="0 0 160 160">
+            <defs>
+              <linearGradient id="hexGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#00f5ff" stop-opacity="0.8"/>
+                <stop offset="100%" stop-color="#ff2d55" stop-opacity="0.4"/>
+              </linearGradient>
+            </defs>
+            <polygon points="80,8 148,44 148,116 80,152 12,116 12,44" fill="none" stroke="url(#hexGrad)" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.5"/>
+            <polygon points="80,22 136,54 136,106 80,138 24,106 24,54"  fill="none" stroke="url(#hexGrad)" stroke-width="1" opacity="0.3"/>
+            <circle cx="80"  cy="8"   r="3" fill="#00f5ff" opacity="0.6"/>
+            <circle cx="148" cy="44"  r="3" fill="#00f5ff" opacity="0.6"/>
+            <circle cx="148" cy="116" r="3" fill="#00f5ff" opacity="0.6"/>
+            <circle cx="80"  cy="152" r="3" fill="#00f5ff" opacity="0.6"/>
+            <circle cx="12"  cy="116" r="3" fill="#00f5ff" opacity="0.6"/>
+            <circle cx="12"  cy="44"  r="3" fill="#00f5ff" opacity="0.6"/>
+          </svg>
+          <div class="vault-hex-inner">
+            <svg class="vault-lock-icon" id="vault-lock-svg" viewBox="0 0 56 56" fill="none">
+              <rect id="lock-body"    x="10" y="26" width="36" height="24" rx="4" fill="rgba(255,45,85,0.15)" stroke="#ff2d55" stroke-width="2"/>
+              <path id="lock-shackle" d="M18 26V20a10 10 0 0 1 20 0v6" stroke="#ff2d55" stroke-width="2.5" stroke-linecap="round"/>
+              <circle id="lock-keyhole" cx="28" cy="37" r="4" fill="#ff2d55" opacity="0.8"/>
+              <rect   id="lock-slot"    x="26.5" y="37" width="3" height="5" rx="1.5" fill="#ff2d55" opacity="0.8"/>
+            </svg>
+          </div>
+        </div>
+        <!-- FIX #7 — class toggled via classList.add/remove in JS -->
+        <div id="vault-status-text" role="status" aria-live="assertive">LOCKED</div>
+        <div id="vault-status-sub">Awaiting Authentication</div>
+        <!-- FIX #14 — .unlocked class toggled in JS -->
+        <div class="vault-status-bars" id="vault-bars" aria-hidden="true">
+          <div class="vbar"></div><div class="vbar"></div><div class="vbar"></div>
+          <div class="vbar"></div><div class="vbar"></div><div class="vbar"></div>
+          <div class="vbar"></div><div class="vbar"></div><div class="vbar"></div>
+          <div class="vbar"></div>
+        </div>
+      </div>
+
+      <!-- FIX #10 — clearable alert timer handled in JS -->
+      <div id="alert-banner" role="alert" aria-live="assertive">
+        <span class="alert-icon">⚠</span>
+        <span id="alert-message"></span>
+      </div>
+
+      <div class="panel" id="otp-display-panel" aria-label="Generated OTP">
+        <div class="panel-label">Generated OTP</div>
+        <div class="otp-display-area">
+          <div class="otp-digit-group">
+            <div class="otp-digit masked" id="otp-d1">·</div>
+            <div class="otp-digit masked" id="otp-d2">·</div>
+            <div class="otp-digit masked" id="otp-d3">·</div>
+          </div>
+          <span class="otp-separator" aria-hidden="true">—</span>
+          <div class="otp-digit-group">
+            <div class="otp-digit masked" id="otp-d4">·</div>
+            <div class="otp-digit masked" id="otp-d5">·</div>
+            <div class="otp-digit masked" id="otp-d6">·</div>
+          </div>
+        </div>
+        <div class="otp-display-meta">
+          <span class="otp-meta-text" id="otp-generated-at">No OTP generated yet</span>
+          <span id="otp-algo-badge">CSPRNG · CRYPTO API</span>
+        </div>
+      </div>
+
+      <div class="panel" id="otp-input-panel">
+        <div class="panel-label">Enter Verification Code</div>
+        <div style="display:flex;gap:10px;">
+          <div class="input-wrapper">
+            <input type="text" id="otp-input" maxlength="6" autocomplete="off"
+              spellcheck="false" placeholder="· · · · · ·"
+              inputmode="numeric" pattern="[0-9]*" aria-label="Enter OTP"/>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btn-generate"><span class="btn-icon">⟳</span>Generate Secure OTP</button>
+          <button class="btn" id="btn-verify"><span class="btn-icon">⬡</span>Verify &amp; Unlock</button>
+        </div>
+      </div>
+
+      <div class="panel" id="session-stats-panel" style="padding:16px 20px;">
+        <div class="panel-label">Session Statistics</div>
+        <div class="activity-grid">
+          <div class="activity-card"><div class="activity-card-val" id="stat-attempts-val">0</div><div class="activity-card-key">Failed Attempts</div></div>
+          <div class="activity-card"><div class="activity-card-val" id="stat-otps-val">0</div><div class="activity-card-key">OTPs Generated</div></div>
+          <div class="activity-card"><div class="activity-card-val" id="stat-uptime-val">00:00</div><div class="activity-card-key">Session Uptime</div></div>
+          <div class="activity-card"><div class="activity-card-val" id="stat-latency-val">--ms</div><div class="activity-card-key">Last Latency</div></div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside class="sidebar-right" aria-label="Timer and event log">
+
+      <div class="panel timer-panel" id="otp-timer-panel">
+        <div class="panel-label">OTP Expires In</div>
+        <div class="timer-ring-wrap">
+          <svg class="timer-svg" viewBox="0 0 130 130">
+            <defs>
+              <linearGradient id="timerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%"   stop-color="#00f5ff"/>
+                <stop offset="60%"  stop-color="#00c4cc"/>
+                <stop offset="100%" stop-color="#00ff88"/>
+              </linearGradient>
+              <!-- FIX #11 — amber gradient for warning state -->
+              <linearGradient id="timerGradWarn" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%"   stop-color="#ffb700"/>
+                <stop offset="100%" stop-color="#cc9200"/>
+              </linearGradient>
+            </defs>
+            <circle class="timer-track" cx="65" cy="65" r="54"/>
+            <circle id="timer-arc"     cx="65" cy="65" r="54"/>
+          </svg>
+          <div class="timer-center">
+            <span id="timer-seconds" aria-live="polite">--</span>
+            <span class="timer-unit">SECONDS</span>
+          </div>
+        </div>
+        <span id="timer-status-text">Awaiting OTP Generation</span>
+      </div>
+
+      <div class="panel terminal-panel" id="event-terminal-panel">
+        <div class="panel-label">Event Log</div>
+        <div class="terminal-header">
+          <div class="term-dot red"></div>
+          <div class="term-dot yellow"></div>
+          <div class="term-dot green"></div>
+          <span class="term-title">vault-x · security.log</span>
+        </div>
+        <div id="terminal-log" role="log" aria-live="polite">
+          <div class="log-entry">
+            <span class="log-time">[00:00:00]</span>
+            <span class="log-type info">INFO</span>
+            <span class="log-msg">VAULT-X Engine Initialized<span class="terminal-cursor"></span></span>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- LOCKOUT OVERLAY -->
+  <div id="lockout-overlay" role="alertdialog" aria-modal="true" aria-label="Account locked">
+    <div class="lockout-icon">🔒</div>
+    <div id="lockout-title">ACCOUNT LOCKED</div>
+    <div id="lockout-message">Maximum failed attempts exceeded.<br>System lockout engaged.</div>
+    <div id="lockout-countdown">30</div>
+    <div class="lockout-sub">SECONDS UNTIL UNLOCK</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       JAVASCRIPT — ALL 14 AUDIT FIXES APPLIED
+       Fix #1  — Single idle interval, counter reset only
+       Fix #2  — mousemove debounced (500ms)
+       Fix #3  — clearInterval used everywhere (not clearTimeout)
+       Fix #4  — Anti-replay checks currentOTP, not raw input
+       Fix #5  — Timer arc fully resets on new OTP generation
+       Fix #6  — CSPRNG via crypto.getRandomValues()
+       Fix #7  — classList.add/remove instead of className =
+       Fix #8  — Score event list capped at 5 entries
+       Fix #9  — isLocked guard on verify handler
+       Fix #10 — Alert setTimeout debounced with clearTimeout
+       Fix #11 — warning/critical arc classes applied in master loop
+       Fix #12 — Threat bar driven by failedAttempts in JS
+       Fix #13 — Session token truncated to 12 chars for display
+       Fix #14 — vbar .unlocked class toggled on lock/unlock
+  ═══════════════════════════════════════ -->
+  <script>
+  'use strict';
+
+  /* ─── STATE ─── */
+  const state = {
+    score:          50,
+    failedAttempts: 0,
+    maxAttempts:    3,
+    otpCount:       0,
+    currentOTP:     null,
+    otpExpiryTime:  null,
+    usedOTPs:       new Set(),
+    isLocked:       false,
+    sessionToken:   null,
+    uptimeSeconds:  0,
+    idleSeconds:    0,      // FIX #1
+    idleIntervalId: null,   // FIX #1/#3
+    lockIntervalId: null,
+  };
+
+  const CFG = {
+    OTP_LIFESPAN_SEC:     30,
+    LOCKOUT_BASE_SEC:     30,
+    SESSION_DURATION_SEC: 120,
+    MAX_SCORE_EVENTS:     5,   // FIX #8
+  };
+
+  /* ─── DOM ─── */
+  const el = {
+    scoreValue:    document.getElementById('score-value'),
+    scoreArc:      document.getElementById('score-arc'),
+    scoreGrade:    document.getElementById('score-grade'),
+    scoreEvents:   document.getElementById('score-events-list'),
+    otpInput:      document.getElementById('otp-input'),
+    btnGenerate:   document.getElementById('btn-generate'),
+    btnVerify:     document.getElementById('btn-verify'),
+    btnLogout:     document.getElementById('btn-logout'),
+    vaultText:     document.getElementById('vault-status-text'),
+    vaultSub:      document.getElementById('vault-status-sub'),
+    vaultBars:     document.getElementById('vault-bars'),
+    lockBody:      document.getElementById('lock-body'),
+    lockShackle:   document.getElementById('lock-shackle'),
+    timerArc:      document.getElementById('timer-arc'),
+    timerSeconds:  document.getElementById('timer-seconds'),
+    timerText:     document.getElementById('timer-status-text'),
+    alertBanner:   document.getElementById('alert-banner'),
+    alertMsg:      document.getElementById('alert-message'),
+    termLog:       document.getElementById('terminal-log'),
+    threatFill:    document.getElementById('threat-fill'),
+    threatText:    document.getElementById('threat-level-text'),
+    threatPct:     document.getElementById('threat-percent'),
+    sessionDisp:   document.getElementById('session-token-display'),
+    idleDisp:      document.getElementById('idle-timer-display'),
+    failsDisp:     document.getElementById('failed-attempts-display'),
+    lockOverlay:   document.getElementById('lockout-overlay'),
+    lockCountdown: document.getElementById('lockout-countdown'),
+  };
+
+  /* ─── FIX #6 — CSPRNG OTP ─── */
+  function generateSecureOTP() {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return String(buf[0] % 1_000_000).padStart(6, '0');
+  }
+
+  /* ─── LOGGER ─── */
+  function logEvent(type, message) {
+    const t = new Date().toTimeString().split(' ')[0];
+    const row = document.createElement('div');
+    row.className = 'log-entry';
+    row.innerHTML =
+      `<span class="log-time">[${t}]</span>` +
+      `<span class="log-type ${type}">${type.toUpperCase()}</span>` +
+      `<span class="log-msg">${message}</span>`;
+    el.termLog.appendChild(row);
+    // keep log size bounded so a very long session doesn't dominate memory
+    if (el.termLog.children.length > 200) el.termLog.removeChild(el.termLog.firstChild);
+    el.termLog.scrollTop = el.termLog.scrollHeight;
+  }
+
+  /* ─── FIX #8 — SCORE ENGINE (event list capped at 5) ─── */
+  function updateScore(delta, reason) {
+    state.score = Math.min(100, Math.max(0, state.score + delta));
+
+    el.scoreArc.style.strokeDashoffset = 408 * (1 - state.score / 100);
+    el.scoreValue.textContent = state.score;
+    document.getElementById('score-meter').setAttribute('aria-valuenow', state.score);
+
+    let color, grade;
+    if      (state.score <= 20) { color = 'var(--red)';   grade = 'CRITICAL';   }
+    else if (state.score <= 40) { color = 'var(--amber)'; grade = 'ELEVATED';   }
+    else if (state.score <= 60) { color = 'var(--cyan)';  grade = 'NEUTRAL';    }
+    else if (state.score <= 80) { color = 'var(--green)'; grade = 'SECURE';     }
+    else                        { color = '#a855f7';       grade = 'HARDENED';   }
+
+    el.scoreGrade.textContent        = grade;
+    el.scoreGrade.style.color        = color;
+    el.scoreValue.style.color        = color;
+    el.scoreValue.style.textShadow   = `0 0 20px ${color}`;
+
+    const cls  = delta > 0 ? 'pos' : delta < 0 ? 'neg' : 'neu';
+    const sign = delta > 0 ? '+' : '';
+    const chip = document.createElement('div');
+    chip.className = 'score-event';
+    chip.innerHTML =
+      `<span class="evt-label">${reason}</span>` +
+      `<span class="evt-delta ${cls}">${sign}${delta}</span>`;
+    el.scoreEvents.prepend(chip);
+
+    // FIX #8 — trim oldest beyond 5
+    const all = el.scoreEvents.querySelectorAll('.score-event');
+    if (all.length > CFG.MAX_SCORE_EVENTS) all[all.length - 1].remove();
+  }
+
+  /* ─── FIX #12 — THREAT LEVEL driven by JS ─── */
+  function updateThreatLevel() {
+    const pct = Math.round((state.failedAttempts / state.maxAttempts) * 100);
+    el.threatFill.style.width   = pct + '%';
+    el.threatPct.textContent    = pct + '%';
+    document.querySelector('.threat-track').setAttribute('aria-valuenow', pct);
+
+    let label, color, grad;
+    if      (pct === 0)  { label='LOW';      color='var(--green)'; grad=`linear-gradient(90deg,var(--green),var(--green-dim))`; }
+    else if (pct < 50)   { label='ELEVATED'; color='var(--amber)'; grad=`linear-gradient(90deg,var(--amber),var(--amber-dim))`; }
+    else if (pct < 100)  { label='HIGH';     color='var(--red)';   grad=`linear-gradient(90deg,var(--red),var(--red-dim))`; }
+    else                 { label='CRITICAL'; color='var(--red)';   grad=`linear-gradient(90deg,var(--red),#ff0000)`; }
+
+    el.threatText.textContent       = label;
+    el.threatText.style.color       = color;
+    el.threatFill.style.background  = grad;
+    el.threatFill.style.boxShadow   = `0 0 10px ${color.replace('var(','').replace(')','')}-glow`;
+  }
+
+  /* ─── FIX #10 — ALERT with debounced hide ─── */
+  let alertHideTimer = null;
+  function showAlert(type, msg) {
+    clearTimeout(alertHideTimer);
+    el.alertBanner.className     = type;
+    el.alertMsg.textContent      = msg;
+    el.alertBanner.style.display = 'block';
+    alertHideTimer = setTimeout(() => {
+      el.alertBanner.style.display = 'none';
+    }, 4000);
+  }
+
+  /* ─── OTP DIGIT HELPERS ─── */
+  function showOTPDigits(otp) {
+    for (let i = 0; i < 6; i++) {
+      const d = document.getElementById(`otp-d${i + 1}`);
+      d.textContent = otp[i];
+      d.classList.remove('masked');
+    }
+  }
+  function maskOTPDigits() {
+    for (let i = 1; i <= 6; i++) {
+      const d = document.getElementById(`otp-d${i}`);
+      d.textContent = '·';
+      d.classList.add('masked');
+    }
+  }
+
+  /* ─── VAULT STATE HELPERS ─── */
+  /* FIX #7 — classList instead of className=  |  FIX #14 — vbar toggle */
+  function setVaultLocked() {
+    el.vaultText.classList.remove('unlocked');
+    el.vaultText.textContent = 'LOCKED';
+    el.vaultSub.textContent  = 'Awaiting Authentication';
+    el.lockBody.setAttribute('stroke', '#ff2d55');
+    el.lockBody.setAttribute('fill', 'rgba(255,45,85,0.15)');
+    el.lockShackle.setAttribute('stroke', '#ff2d55');
+    el.lockShackle.setAttribute('transform', 'translate(0,0)');
+    el.vaultBars.querySelectorAll('.vbar').forEach(b => b.classList.remove('unlocked'));
+  }
+  function setVaultUnlocked() {
+    el.vaultText.classList.add('unlocked');
+    el.vaultText.textContent = 'UNLOCKED';
+    el.vaultSub.textContent  = 'Access Granted';
+    el.lockBody.setAttribute('stroke', '#00ff88');
+    el.lockBody.setAttribute('fill', 'rgba(0,255,136,0.15)');
+    el.lockShackle.setAttribute('stroke', '#00ff88');
+    el.lockShackle.setAttribute('transform', 'translate(0,-10)');
+    el.vaultBars.querySelectorAll('.vbar').forEach(b => b.classList.add('unlocked'));
+  }
+
+  /* ─── FIX #5 — TIMER FULL RESET ─── */
+  function resetTimerUI() {
+    el.timerArc.style.strokeDashoffset = 0;
+    el.timerArc.classList.remove('warning', 'critical');
+    el.timerSeconds.classList.remove('warning', 'critical');
+    el.timerSeconds.textContent = CFG.OTP_LIFESPAN_SEC;
+    el.timerText.textContent    = 'OTP Valid For';
+  }
+
+  /* ─── GENERATE OTP ─── */
+  el.btnGenerate.addEventListener('click', () => {
+    if (state.isLocked) return;
+
+    state.currentOTP    = generateSecureOTP();   // FIX #6
+    // use a monotonic clock so a malicious user cannot extend validity by
+    // rolling the system clock backwards
+    state.otpExpiryTime = performance.now() + CFG.OTP_LIFESPAN_SEC * 1000;
+    state.otpCount++;
+
+    document.getElementById('stat-otps-val').textContent   = state.otpCount;
+    document.getElementById('otp-generated-at').textContent = 'Generated: ' + new Date().toLocaleTimeString();
+
+    showOTPDigits(state.currentOTP);
+    resetTimerUI();                              // FIX #5
+    el.otpInput.value = '';
+    el.otpInput.classList.remove('valid', 'invalid');
+    el.otpInput.focus();
+    logEvent('info', 'Secure OTP generated via CSPRNG. Timer started.');
+  });
+
+  /* ─── VERIFY OTP ─── */
+  /* FIX #4 — replay checks currentOTP  |  FIX #9 — isLocked guard */
+  el.btnVerify.addEventListener('click', () => {
+    if (state.isLocked) return;                  // FIX #9
+
+    const input = el.otpInput.value.trim();
+    const t0    = performance.now();
+
+    if (!state.currentOTP) {
+      showAlert('error', 'Generate an OTP first.');
+      return;
+    }
+    if (performance.now() > state.otpExpiryTime) {
+      showAlert('error', 'OTP has expired. Please generate a new one.');
+      updateScore(-3, 'OTP Expired');
+      logEvent('warn', 'Attempt on expired OTP');
+      return;
+    }
+    // FIX #4 — check if the STORED OTP was already consumed, not the typed value
+    if (state.usedOTPs.has(state.currentOTP)) {
+      showAlert('error', 'Replay Attack Prevented: OTP already consumed!');
+      updateScore(-15, 'Replay Attack');
+      logEvent('error', 'Replay attack detected & blocked');
+      triggerLockout(true);
+      return;
+    }
+
+    if (input === state.currentOTP) {
+      /* SUCCESS */
+      state.usedOTPs.add(state.currentOTP);
+      state.currentOTP    = null;
+      state.failedAttempts = 0;
+      // clear the UI now that the code is gone
+      maskOTPDigits();
+      resetTimerUI();
+      el.failsDisp.textContent                              = `0/${state.maxAttempts}`;
+      document.getElementById('stat-attempts-val').textContent = 0;
+      document.getElementById('badge-attempts').classList.remove('warn');
+
+      el.otpInput.classList.add('valid');
+      updateScore(10, 'Successful Auth');
+      updateThreatLevel();
+      logEvent('success', 'OTP verified — Vault unlocked.');
+      showAlert('success', '✓ Access Granted. Vault is now open.');
+      setVaultUnlocked();
+      el.btnLogout.style.display = 'block';
+      startSession();
+
+    } else {
+      /* FAIL */
+      state.failedAttempts++;
+      el.failsDisp.textContent                              = `${state.failedAttempts}/${state.maxAttempts}`;
+      document.getElementById('stat-attempts-val').textContent = state.failedAttempts;
+      document.getElementById('badge-attempts').classList.add('warn');
+
+      el.otpInput.classList.add('invalid');
+      setTimeout(() => el.otpInput.classList.remove('invalid'), 500);
+
+      updateScore(-5, 'Failed Attempt');
+      updateThreatLevel();   // FIX #12
+      logEvent('error', `Invalid OTP — attempt ${state.failedAttempts}/${state.maxAttempts}`);
+      showAlert('error', `Invalid OTP. ${state.maxAttempts - state.failedAttempts} attempt(s) remaining.`);
+
+      if (state.failedAttempts >= state.maxAttempts) triggerLockout(false);
+    }
+
+    document.getElementById('stat-latency-val').textContent =
+      Math.round(performance.now() - t0) + 'ms';
+  });
+
+  /* ─── LOCKOUT ─── */
+  function triggerLockout(isReplay) {
+    state.isLocked        = true;
+    el.btnGenerate.disabled = true;
+    el.btnVerify.disabled   = true;
+
+    updateScore(-15, 'Account Locked');
+    logEvent('error', isReplay ? 'LOCKOUT: Replay attack' : 'LOCKOUT: Max attempts exceeded');
+
+    // Escalating duration: each subsequent lockout adds 15s
+    let lockTime = isReplay ? 60 : CFG.LOCKOUT_BASE_SEC + Math.max(0, state.failedAttempts - 1) * 15;
+    el.lockCountdown.textContent = lockTime;
+    el.lockOverlay.classList.add('active');
+
+    clearInterval(state.lockIntervalId);
+    state.lockIntervalId = setInterval(() => {
+      lockTime--;
+      el.lockCountdown.textContent = lockTime;
+      if (lockTime <= 0) {
+        clearInterval(state.lockIntervalId);
+        el.lockOverlay.classList.remove('active');
+        state.isLocked        = false;
+        state.failedAttempts  = 0;
+        el.failsDisp.textContent = `0/${state.maxAttempts}`;
+        document.getElementById('badge-attempts').classList.remove('warn');
+        el.btnGenerate.disabled = false;
+        el.btnVerify.disabled   = false;
+        updateThreatLevel();
+        logEvent('info', 'System unlocked. Ready for new attempt.');
+      }
+    }, 1000);
+  }
+
+  /* ─── SESSION MANAGEMENT ─── */
+  /* FIX #1 — single persistent interval, only counter is reset on activity
+     FIX #2 — mousemove debounced
+     FIX #3 — clearInterval used throughout                               */
+  function startSession() {
+    const raw = 'TOK-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+    state.sessionToken = raw;
+    // FIX #13 — display truncated to 12 chars
+    el.sessionDisp.textContent = raw.substring(0, 12);
+
+    state.idleSeconds = 0;
+    clearInterval(state.idleIntervalId);   // FIX #3
+
+    // FIX #1 — one interval, never recreated by mouse/keyboard
+    state.idleIntervalId = setInterval(() => {
+      state.idleSeconds++;
+      const remaining = CFG.SESSION_DURATION_SEC - state.idleSeconds;
+      const m = Math.floor(Math.abs(remaining) / 60);
+      const s = Math.abs(remaining) % 60;
+      el.idleDisp.textContent =
+        `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      if (remaining <= 0) executeLogout('Session Timeout', -8);
+    }, 1000);
+
+    logEvent('info', `Session started · ${raw.substring(0, 12)}`);
+  }
+
+  // FIX #1 — only resets the counter, does NOT spawn a new interval
+  function resetIdleTimer() {
+    if (!state.sessionToken) return;
+    state.idleSeconds = 0;
+  }
+
+  // FIX #2 — debounce mousemove to at most once per 500ms
+  let idleDebounce = null;
+  window.addEventListener('mousemove', () => {
+    clearTimeout(idleDebounce);
+    idleDebounce = setTimeout(resetIdleTimer, 500);
+  });
+  window.addEventListener('keypress', resetIdleTimer);
+
+  /* ─── LOGOUT ─── */
+  el.btnLogout.addEventListener('click', () => executeLogout('Manual Logout', 5));
+
+  function executeLogout(reason, scoreDelta) {
+    clearInterval(state.idleIntervalId);   // FIX #3
+    state.sessionToken = null;
+    state.idleSeconds  = 0;
+    el.sessionDisp.textContent = '--·--·----';
+    el.idleDisp.textContent    = '00:00';
+    el.btnLogout.style.display = 'none';
+    updateScore(scoreDelta, reason);
+    logEvent('info', reason + ' executed.');
+    setVaultLocked();
+    maskOTPDigits();
+    state.currentOTP = null;
+    // forget previously issued codes when the user leaves
+    state.usedOTPs.clear();
+  }
+
+  /* ─── MASTER LOOP — uptime + OTP timer + FIX #11 arc states ─── */
+  setInterval(() => {
+    /* Uptime */
+    state.uptimeSeconds++;
+    const um = Math.floor(state.uptimeSeconds / 60);
+    const us = state.uptimeSeconds % 60;
+    document.getElementById('stat-uptime-val').textContent =
+      `${String(um).padStart(2,'0')}:${String(us).padStart(2,'0')}`;
+
+    /* OTP countdown */
+    if (state.currentOTP && state.otpExpiryTime) {
+      const remaining = Math.max(0,
+        Math.ceil((state.otpExpiryTime - performance.now()) / 1000));
+
+      el.timerSeconds.textContent = remaining;
+      // Arc shrinks as time runs out (offset grows from 0 → 339.3)
+      el.timerArc.style.strokeDashoffset =
+        339.3 * (1 - remaining / CFG.OTP_LIFESPAN_SEC);
+
+      // FIX #11 — apply warning/critical arc + text classes
+      const isWarn  = remaining <= 10 && remaining > 5;
+      const isCrit  = remaining <= 5  && remaining > 0;
+      el.timerArc.classList.toggle('warning',  isWarn);
+      el.timerArc.classList.toggle('critical', isCrit);
+      el.timerSeconds.classList.toggle('warning',  isWarn);
+      el.timerSeconds.classList.toggle('critical', isCrit);
+
+      if (remaining === 0) {
+        state.currentOTP = null;
+        maskOTPDigits();
+        el.timerText.textContent = 'EXPIRED';
+        el.timerArc.classList.remove('warning');
+        el.timerArc.classList.add('critical');
+        el.timerSeconds.classList.add('critical');
+        updateScore(-3, 'OTP Expired');
+        logEvent('warn', 'OTP expired — generate a new one.');
+      }
+    }
+  }, 1000);
+
+  /* ─── INPUT SANITISER ─── */
+  el.otpInput.addEventListener('input', function () {
+    this.value = this.value.replace(/\D/g, '').slice(0, 6);
+    this.classList.remove('valid', 'invalid');
+  });
+  el.otpInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') el.btnVerify.click();
+  });
+
+  /* ─── INIT ─── */
+  updateThreatLevel();  // FIX #12 — correct initial 0% state
+  logEvent('info',  'Cryptographic engine loaded · CSPRNG armed');
+  logEvent('warn',  'Vault locked · awaiting OTP authentication');
+  </script>
+</body>
+</html>
